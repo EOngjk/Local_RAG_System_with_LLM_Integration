@@ -7,7 +7,7 @@ An auditable, **Agentic RAG** analyst for global annual reports (SEC EDGAR Form 
 
 > **Work in Progress:** Currently being built phase-by-phase on `feat/rag-v2-upgrade`.
 > - [x] **Phase 0:** Unified `src/finrag/` architecture, sanitized repository, dual Gemini API / Ollama provider layer
-> - [ ] **Phase 1:** Dual ingestion (`HSBC` 20-F + `JPM` 10-K via SEC EDGAR + universal `PyMuPDF4LLM` PDF-to-Markdown loader) & expanded `Decimal` calculator
+> - [x] **Phase 1:** Dual ingestion (`HSBC` 20-F + `JPM` 10-K via SEC EDGAR + universal `PyMuPDF4LLM` PDF-to-Markdown loader) & expanded `Decimal` calculator
 > - [ ] **Phase 2:** Production Hybrid Retrieval (ChromaDB + persisted BM25 + RRF + metadata pre-filtering + FlashRank) & retrieval benchmark
 > - [ ] **Phase 3:** Grounded Gemini/Ollama generation with structured inline citations & abstention
 > - [ ] **Phase 4:** LangGraph Agentic workflow (Planner + Tool Router + CRAG Grader/Rewriter + Citation Verifier)
