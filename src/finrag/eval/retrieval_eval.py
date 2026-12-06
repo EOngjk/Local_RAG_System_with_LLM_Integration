@@ -69,3 +69,17 @@ def evaluate_search(
         "precision_at_k": round(sum(precisions) / case_count, 4),
         "ndcg_at_k": round(sum(ndcgs) / case_count, 4),
     }
+
+
+def benchmark_retrievers(
+    cases: Sequence[dict],
+    reports: Sequence[AnnualReport],
+    retrievers: dict,
+    *,
+    top_k: int = 3,
+) -> dict:
+    """Run `evaluate_search` across multiple named retrievers for side-by-side comparison."""
+    return {
+        name: evaluate_search(cases, reports, top_k=top_k, retriever_fn=fn)
+        for name, fn in retrievers.items()
+    }

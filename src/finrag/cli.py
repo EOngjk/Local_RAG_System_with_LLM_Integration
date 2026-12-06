@@ -15,6 +15,7 @@ from finrag.ingestion.sec_edgar import (
     fetch_sec_reports,
     save_reports_json
 )
+from finrag.retrieval.vector_store import FilingVectorStore
 
 
 def _print_json(value: object) -> None:
@@ -53,6 +54,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--tickers", nargs="+", default=["HSBC", "JPM"], help="Tickers to fetch"
     )
     ingest.add_argument("--years", type=int, default=3, help="Number of fiscal years per ticker")
+    
+    commands.add_parser(
+        "index", help="Embed and index processed filings into ChromaDB (data/index/chroma/)"
+    )
     return parser
 
 
@@ -93,6 +98,15 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
                     "total_passages": sum(len(r.passages) for r in all_reports),
                 }
             )
+        elif args.command == "index":
+            filings_path = settings.processed_dir / "sec_filings.json"
+            if not filings_path.is_file():
+                raise ValueError(
+                    f"No processed filings found at {filings_path}. Run `finrag ingest` first."
+                )
+            reports = load_reports(filings_path)
+            vs = FilingVectorStore(settings=settings)
+            _print_json(vs.index_reports(reports))
         else:
             with (settings.demo_dir / "source_catalog.json").open("r", encoding="utf-8") as file:
                 _print_json(json.load(file))
