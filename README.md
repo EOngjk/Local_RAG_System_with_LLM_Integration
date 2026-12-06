@@ -1,33 +1,96 @@
-# Financial Filing Analyst
+# Financial Filing Agentic RAG (`finrag`)
 
-A portfolio prototype for questions over annual reports, with two distinct paths:
+An auditable, **Agentic RAG** analyst for global annual reports (SEC EDGAR Form `20-F` / `10-K` and worldwide local PDF filings such as HKEX annual reports), built around two strict engineering principles:
 
-- **Numerical questions** (revenue growth, net profit margin) route to deterministic Python `Decimal` calculations over extracted facts. The result includes formula, units, periods, and citations for every input.
-- **Qualitative questions** route to BM25 passage retrieval and return page/section citations rather than an unverified generated answer.
+1. **Deterministic Financial Math:** LLMs never perform financial arithmetic. Metrics (YoY growth, margins, ratios, peer comparisons) route to exact Python `Decimal` calculations over audited facts with explicit currency, accounting-standard (IFRS vs. US-GAAP), unit, and page citations.
+2. **Evidence-Grounded Agentic Retrieval:** Qualitative and multi-hop questions use hybrid retrieval (BM25 + Dense RRF + metadata filtering + ONNX FlashRank reranking) inside a LangGraph workflow with Corrective RAG (CRAG) relevance grading, bounded query rewriting, and safe abstention.
 
-The router is deliberately simple and testable. LangGraph or an LLM answer-generation step can be added later if evaluation demonstrates a need; neither should perform financial arithmetic.
+> **Work in Progress:** Currently being built phase-by-phase on `feat/rag-v2-upgrade`.
+> - [x] **Phase 0:** Unified `src/finrag/` architecture, sanitized repository, dual Gemini API / Ollama provider layer
+> - [ ] **Phase 1:** Dual ingestion (`HSBC` 20-F + `JPM` 10-K via SEC EDGAR + universal `PyMuPDF4LLM` PDF-to-Markdown loader) & expanded `Decimal` calculator
+> - [ ] **Phase 2:** Production Hybrid Retrieval (ChromaDB + persisted BM25 + RRF + metadata pre-filtering + FlashRank) & retrieval benchmark
+> - [ ] **Phase 3:** Grounded Gemini/Ollama generation with structured inline citations & abstention
+> - [ ] **Phase 4:** LangGraph Agentic workflow (Planner + Tool Router + CRAG Grader/Rewriter + Citation Verifier)
+> - [ ] **Phase 5:** End-to-end 30–40 case evaluation suite & Streamlit showcase dashboard
 
-## Run the synthetic demo
+## Architecture
 
-The demo uses Python's standard library and fictional data only:
+```mermaid
+flowchart TD
+    subgraph ING["1. Dual Ingestion Pipeline"]
+        SEC["SEC EDGAR API (HSBC 20-F / JPM 10-K)"] --> XBRL["Audited XBRL Facts"]
+        SEC --> HTML["Filing Narrative Sections"]
+        PDF["Local Annual Report PDFs (e.g., HKEX)"] --> MD["PyMuPDF4LLM (PDF to Markdown)"]
+        HTML --> CHK["Structure-Aware Chunker (issuer, year, section, page)"]
+        MD --> CHK
+        XBRL --> FS["Validated Fact Store (Decimal)"]
+        CHK --> VDB["ChromaDB (Open-Source Vector DB)"]
+        CHK --> BM["BM25 Index (rank-bm25)"]
+    end
 
-```powershell
-python -m finance_review.cli sources
-python -m finance_review.cli ask "What was revenue growth in 2025?"
-python -m finance_review.cli ask "Calculate net profit margin for 2025."
-python -m finance_review.cli ask "What drove revenue growth and fee income in 2024?"
-python -m finance_review.cli evaluate-search --top-k 3
-python -m unittest discover -s tests -v
+    subgraph AGT["2. Agentic RAG Workflow (LangGraph)"]
+        Q["User Question"] --> PL["Planner Node (Gemini API / Ollama)"]
+        PL -->|"Quantitative Sub-task"| CALC["Deterministic Decimal Calculator"]
+        FS --> CALC
+        PL -->|"Qualitative Sub-task"| RET["Hybrid Retriever (ChromaDB + BM25 RRF + Metadata Filter + FlashRank)"]
+        VDB --> RET
+        BM --> RET
+        RET --> GR["CRAG Retrieval Grader"]
+        GR -->|"Low Relevance (retry <= 2)"| RW["Query Rewriter"]
+        RW --> RET
+        GR -->|"Still Insufficient"| AB["Safe Abstention"]
+        GR -->|"Relevant Evidence"| SYN["Grounded Synthesizer (Inline Citations)"]
+        CALC --> SYN
+        SYN --> VER["Citation & Number Verifier"]
+        VER --> OUT["Cited Analyst Brief + Reasoning Trace"]
+    end
 ```
 
-`data/demo/synthetic_annual_reports.json` contains three years of fictional financial facts and narrative excerpts. Its page references are synthetic demonstration metadata, not citations to real filings. The retrieval evaluation set is also synthetic and small; its scores are a baseline, not a production-quality claim.
+### Module Layout
 
-## Using real reports
+```text
+src/finrag/
+├── config.py          # Pydantic BaseSettings (.env driven: Gemini API primary + Ollama optional)
+├── llm.py             # Cached LLM & Embedding factory (Gemini / Ollama / FastEmbed)
+├── models.py          # Immutable domain contracts (AnnualReport, ReportFact, Citation, Answer)
+├── router.py          # Fast deterministic offline baseline router
+├── cli.py             # CLI entry point (ask, evaluate-search, sources, check-config)
+├── ingestion/         # [Phase 1] SEC EDGAR (20-F/10-K) + PyMuPDF4LLM (PDF -> Markdown) + chunker
+├── tools/             # Validated fact_store.py + deterministic Decimal calculator.py
+├── retrieval/         # bm25.py (rank-bm25) + [Phase 2] ChromaDB hybrid RRF + FlashRank reranker
+├── agent/             # [Phase 4] LangGraph Planner, Tool Executor, CRAG Grader & Verifier
+└── eval/              # Retrieval metrics (Recall@k, MRR, NDCG@k) + [Phase 5] end-to-end RAG eval
+```
 
-The [HKEXnews Title Search](https://www1.hkexnews.hk/search/titlesearch.xhtml?lang=en) is listed only as a source-discovery link. HKEX notes that issuer-submitted materials may not be verified and may be copyrighted. Public availability is not permission to redistribute: check the relevant HKEX and issuer terms before downloading, processing, or packaging filings. Do not commit report PDFs without authorization.
+## Quickstart
 
-For a real-data extension, select one issuer and a small set of annual reports, record source URL, year, currency, unit, page/table/section, and extraction method for each fact, and manually verify extracted figures against the filing. Do not use Societe Generale internal material, client documents, or confidential data.
+### 1. Configure environment
 
-This tool is an evidence and calculation aid, not investment advice. It does not make buy/sell recommendations. Verify reported figures and citations against the original filing before relying on them.
+```powershell
+Copy-Item .env.example .env
+# Add your GEMINI_API_KEY (or set LLM_PROVIDER=ollama for local mode)
+```
 
-The root-level `main.py`, `populate_database.py`, and `query_data.py` are the earlier local RAG prototype; they are separate from this standard-library demo.
+### 2. Install package (with `uv`)
+
+```powershell
+uv sync --python 3.11 --extra dev
+```
+
+### 3. Run offline synthetic demo & tests
+
+The synthetic demo fixture (`data/demo/synthetic_annual_reports.json`) runs completely offline with no API keys required:
+
+```powershell
+uv run finrag ask "What was revenue growth in 2025?"
+uv run finrag ask "Calculate net profit margin for 2025."
+uv run finrag ask "What drove revenue growth and fee income in 2024?"
+uv run finrag evaluate-search --top-k 3
+uv run finrag check-config
+uv run pytest -v
+```
+
+## Data Governance & Disclaimer
+
+- **Public filings & redistribution:** Automated ingestion fetches public-domain SEC EDGAR filings (`20-F` / `10-K`, default peer set `HSBC` + `JPM`) locally at runtime; raw filings are excluded via `.gitignore`. For local PDFs downloaded from regional exchanges (e.g., [HKEXnews](https://www1.hkexnews.hk/search/titlesearch.xhtml?lang=en)), verify issuer and exchange reuse terms and never commit confidential or unlicensed documents.
+- **Not investment advice:** This project is an analytical and citation-verification prototype. Always verify reported figures and citations against the original filing before relying on them.
