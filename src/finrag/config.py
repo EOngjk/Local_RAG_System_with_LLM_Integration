@@ -32,7 +32,7 @@ class Settings(BaseSettings):
 
     # Google Gemini API (primary)
     gemini_api_key: Optional[str] = None
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
 
     # Optional local Ollama fallback
@@ -46,12 +46,16 @@ class Settings(BaseSettings):
     rerank_top_n: int = Field(default=3, ge=1)
     max_crag_retries: int = Field(default=2, ge=1)
 
+    # SEC EDGAR fair-access header
+    sec_user_agent: str = "FinRAG-Portfolio/0.2 (contact@example.com)"
+
     # Workspace data directories
     data_dir: Path = PROJECT_ROOT / "data"
     demo_dir: Path = PROJECT_ROOT / "data" / "demo"
     raw_dir: Path = PROJECT_ROOT / "data" / "raw"
     raw_pdfs_dir: Path = PROJECT_ROOT / "data" / "raw_pdfs"
     index_dir: Path = PROJECT_ROOT / "data" / "index"
+    processed_dir: Path = PROJECT_ROOT / "data" / "processed"
 
     def validate_for_llm(self) -> None:
         """Raise a clear actionable error before making an LLM call."""

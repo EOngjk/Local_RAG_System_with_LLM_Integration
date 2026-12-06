@@ -11,6 +11,10 @@ from finrag.config import load_settings
 from finrag.eval.retrieval_eval import evaluate_search
 from finrag.router import answer_question
 from finrag.tools.fact_store import load_reports
+from finrag.ingestion.sec_edgar import (
+    fetch_sec_reports,
+    save_reports_json
+)
 
 
 def _print_json(value: object) -> None:
@@ -41,6 +45,14 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser(
         "check-config", help="Display active LLM and embedding configuration (secrets redacted)"
     )
+
+    ingest = commands.add_parser(
+        "ingest", help="Fetch SEC EDGAR filings (default: HSBC & JPM, 3 years) into data/processed/"
+    )
+    ingest.add_argument(
+        "--tickers", nargs="+", default=["HSBC", "JPM"], help="Tickers to fetch"
+    )
+    ingest.add_argument("--years", type=int, default=3, help="Number of fiscal years per ticker")
     return parser
 
 
@@ -62,6 +74,25 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             _print_json(evaluate_search(cases, reports, top_k=args.top_k))
         elif args.command == "check-config":
             _print_json(settings.safe_summary())
+        elif args.command == "ingest":
+            all_reports = []
+            for ticker in args.tickers:
+                fetched = fetch_sec_reports(
+                    ticker,
+                    user_agent=settings.sec_user_agent,
+                    years_count=args.years,
+                )
+                all_reports.extend(fetched)
+            out_path = save_reports_json(
+                all_reports, settings.processed_dir / "sec_filings.json"
+            )
+            _print_json(
+                {
+                    "saved_to": str(out_path),
+                    "reports": len(all_reports),
+                    "total_passages": sum(len(r.passages) for r in all_reports),
+                }
+            )
         else:
             with (settings.demo_dir / "source_catalog.json").open("r", encoding="utf-8") as file:
                 _print_json(json.load(file))

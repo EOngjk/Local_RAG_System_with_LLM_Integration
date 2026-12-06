@@ -149,4 +149,90 @@ def calculate_metric(
             ),
         )
 
+    if metric == "pretax_margin":
+        revenue = _get_fact(current, "revenue")
+        pretax = _get_fact(current, "pretax_profit")
+        if revenue.amount == 0:
+            raise ValueError("Pre-tax margin is undefined when revenue is zero")
+        if revenue.unit != pretax.unit:
+            raise ValueError("Pre-tax profit and revenue must use the same unit")
+
+        value = (pretax.amount / revenue.amount * Decimal("100")).quantize(
+            _PRECISION, rounding=ROUND_HALF_UP
+        )
+        return MetricAnswer(
+            metric=metric,
+            year=year,
+            value=str(value),
+            unit="percent",
+            formula="profit before tax / revenue * 100",
+            inputs=(
+                _metric_input(current, pretax),
+                _metric_input(current, revenue),
+            ),
+        )
+
+    if metric == "roe":
+        net_profit = _get_fact(current, "net_profit")
+        equity = _get_fact(current, "total_equity")
+        if equity.amount == 0:
+            raise ValueError("ROE is undefined when total equity is zero")
+        if net_profit.unit != equity.unit:
+            raise ValueError("Net profit and total equity must use the same unit")
+
+        value = (net_profit.amount / equity.amount * Decimal("100")).quantize(
+            _PRECISION, rounding=ROUND_HALF_UP
+        )
+        return MetricAnswer(
+            metric=metric,
+            year=year,
+            value=str(value),
+            unit="percent",
+            formula="net profit / total shareholders' equity * 100",
+            inputs=(
+                _metric_input(current, net_profit),
+                _metric_input(current, equity),
+            ),
+        )
+
     raise ValueError(f"Unsupported metric: {metric}")
+
+
+def compare_peers(
+    metric: str,
+    year: int,
+    reports: Sequence[AnnualReport],
+    issuers: Sequence[str],
+) -> dict:
+    """Compare a deterministic metric across peer issuers with cross-standard warnings."""
+    if len(issuers) < 2:
+        raise ValueError("compare_peers requires at least two issuers")
+
+    results = {}
+    standards = set()
+    for issuer in issuers:
+        answer = calculate_metric(metric, year, reports, issuer=issuer)
+        results[issuer] = answer
+        for inp in answer.inputs:
+            if inp.citation.accounting_standard:
+                standards.add(inp.citation.accounting_standard)
+
+    warnings = []
+    if len(standards) > 1:
+        warnings.append(
+            f"Cross-standard comparison ({', '.join(sorted(standards))}): "
+            "metric definitions may differ between accounting standards."
+        )
+
+    first, second = issuers[0], issuers[1]
+    spread = (Decimal(results[first].value) - Decimal(results[second].value)).quantize(
+        _PRECISION, rounding=ROUND_HALF_UP
+    )
+
+    return {
+        "metric": metric,
+        "year": year,
+        "results": results,
+        "spread_percentage_points": f"{first} minus {second} = {spread} pp",
+        "warnings": tuple(warnings),
+    }
