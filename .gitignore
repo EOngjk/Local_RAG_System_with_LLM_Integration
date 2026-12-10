@@ -1,0 +1,31 @@
+# Environment & secrets
+.env
+.env.local
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local downloaded filings, vector stores, and generated indexes
+data/raw/
+data/raw_pdfs/
+data/processed/
+data/index/
+local_chroma_db/
+*.sqlite3
+
+# Jupyter & OS
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
