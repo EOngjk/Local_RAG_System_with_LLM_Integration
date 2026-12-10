@@ -1,0 +1,69 @@
+{
+  "cases": [
+    {
+      "id": "rev-drivers-2024-exact",
+      "query": "What drove revenue growth and fee income in 2024?",
+      "relevant_passage_ids": ["2024-revenue-drivers"]
+    },
+    {
+      "id": "rev-drivers-2024-paraphrase",
+      "query": "How did wealth advisory commissions and loan volume boost top-line performance?",
+      "relevant_passage_ids": ["2024-revenue-drivers"]
+    },
+    {
+      "id": "rev-drivers-2025-paraphrase",
+      "query": "Which business line weakened and partially dragged down lending income?",
+      "relevant_passage_ids": ["2025-revenue-drivers"]
+    },
+    {
+      "id": "digital-channels-2023-paraphrase",
+      "query": "How did the bank modernize online customer banking platforms?",
+      "relevant_passage_ids": ["2023-digital-channels"]
+    },
+    {
+      "id": "deposit-funding-2024-paraphrase",
+      "query": "What was the main source of bank liquidity and how was client concentration tracked?",
+      "relevant_passage_ids": ["2024-deposit-mix"]
+    },
+    {
+      "id": "deposit-concentration-2025",
+      "query": "Did reliance on the biggest depositor group grow or shrink?",
+      "relevant_passage_ids": ["2025-deposit-mix"]
+    },
+    {
+      "id": "cyber-drill-2023-paraphrase",
+      "query": "What IT security simulation did the firm run for disaster recovery teams?",
+      "relevant_passage_ids": ["2023-cyber-resilience"]
+    },
+    {
+      "id": "cyber-vendors-2025-paraphrase",
+      "query": "How did the bank update security playbooks and test continuity with third-party tech vendors?",
+      "relevant_passage_ids": ["2025-cyber-resilience"]
+    },
+    {
+      "id": "legacy-portals-2023",
+      "query": "Did the group retire or merge any older online customer portals?",
+      "relevant_passage_ids": ["2023-digital-channels"]
+    },
+    {
+      "id": "treasury-headwind-2025",
+      "query": "What partially offset higher lending balances in 2025?",
+      "relevant_passage_ids": ["2025-revenue-drivers"]
+    },
+    {
+      "id": "funding-mix-multi-year",
+      "query": "How did customer deposits and depositor concentration evolve across years?",
+      "relevant_passage_ids": ["2024-deposit-mix", "2025-deposit-mix"]
+    },
+    {
+      "id": "cyber-resilience-multi-year",
+      "query": "What cyber incident response exercises and recovery tests did the group perform?",
+      "relevant_passage_ids": ["2023-cyber-resilience", "2025-cyber-resilience"]
+    },
+    {
+      "id": "wealth-fee-income-exact",
+      "query": "Which division generated higher fee income from wealth management services?",
+      "relevant_passage_ids": ["2024-revenue-drivers"]
+    }
+  ]
+}

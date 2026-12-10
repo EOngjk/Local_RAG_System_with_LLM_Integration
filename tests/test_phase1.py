@@ -11,11 +11,11 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from finrag.ingestion.chunker import chunk_markdown_pages  # noqa: E402
-from finrag.ingestion.sec_edgar import save_reports_json  # noqa: E402
-from finrag.models import AnnualReport, NarrativePassage, ReportFact  # noqa: E402
-from finrag.tools.calculator import calculate_metric, compare_peers  # noqa: E402
-from finrag.tools.fact_store import load_reports  # noqa: E402
+from finrag.ingestion.chunker import chunk_markdown_pages
+from finrag.ingestion.sec_edgar import save_reports_json
+from finrag.models import AnnualReport, NarrativePassage, ReportFact
+from finrag.tools.calculator import calculate_metric, compare_peers
+from finrag.tools.fact_store import load_reports
 
 
 def _make_bank_report(
@@ -42,10 +42,38 @@ def _make_bank_report(
         source_label="Unit test fixture",
         source_url=None,
         facts={
-            "revenue": ReportFact("revenue", "Revenue", Decimal(revenue), "USD million", 1, "Income statement"),
-            "pretax_profit": ReportFact("pretax_profit", "Profit before tax", Decimal(pretax), "USD million", 1, "Income statement"),
-            "net_profit": ReportFact("net_profit", "Profit for the year", Decimal(net_profit), "USD million", 1, "Income statement"),
-            "total_equity": ReportFact("total_equity", "Total equity", Decimal(equity), "USD million", 1, "Balance sheet"),
+            "revenue": ReportFact(
+                "revenue",
+                "Revenue",
+                Decimal(revenue),
+                "USD million",
+                1,
+                "Income statement",
+            ),
+            "pretax_profit": ReportFact(
+                "pretax_profit",
+                "Profit before tax",
+                Decimal(pretax),
+                "USD million",
+                1,
+                "Income statement",
+            ),
+            "net_profit": ReportFact(
+                "net_profit",
+                "Profit for the year",
+                Decimal(net_profit),
+                "USD million",
+                1,
+                "Income statement",
+            ),
+            "total_equity": ReportFact(
+                "total_equity",
+                "Total equity",
+                Decimal(equity),
+                "USD million",
+                1,
+                "Balance sheet",
+            ),
         },
         passages=(
             NarrativePassage(
@@ -89,7 +117,9 @@ class Phase1Tests(unittest.TestCase):
         self.assertEqual(passages[2].section, "Financial Performance")
 
     def test_chunker_splits_long_narrative_with_overlap(self) -> None:
-        long_text = " ".join(f"Sentence number {i} explains credit risk." for i in range(40))
+        long_text = " ".join(
+            f"Sentence number {i} explains credit risk." for i in range(40)
+        )
         passages = chunk_markdown_pages(
             [(10, f"# Risk Management\n{long_text}")],
             source_prefix="jpm-2024",
@@ -144,7 +174,9 @@ class Phase1Tests(unittest.TestCase):
         self.assertEqual(comparison["results"]["HSBC"].value, "10.00")
         self.assertEqual(comparison["results"]["JPM"].value, "15.00")
         self.assertIn("-5.00 pp", comparison["spread_percentage_points"])
-        self.assertTrue(any("IFRS" in w and "US-GAAP" in w for w in comparison["warnings"]))
+        self.assertTrue(
+            any("IFRS" in w and "US-GAAP" in w for w in comparison["warnings"])
+        )
 
     # --- JSON Round-Trip Serialization Test ---
 

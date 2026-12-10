@@ -10,10 +10,10 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from finrag.models import Citation, PassageMatch  # noqa: E402
-from finrag.retrieval.hybrid import HybridRetriever, reciprocal_rank_fusion  # noqa: E402
-from finrag.retrieval.vector_store import _build_where_filter  # noqa: E402
-from finrag.tools.fact_store import load_reports  # noqa: E402
+from finrag.models import Citation, PassageMatch
+from finrag.retrieval.hybrid import HybridRetriever, reciprocal_rank_fusion
+from finrag.retrieval.vector_store import _build_where_filter
+from finrag.tools.fact_store import load_reports
 
 DEMO = ROOT / "data" / "demo"
 
@@ -55,7 +55,9 @@ class Phase2Tests(unittest.TestCase):
     def test_hybrid_retriever_fuses_bm25_and_dense_without_network(self) -> None:
         reports = load_reports(DEMO / "synthetic_annual_reports.json")
         fake_vs = mock.MagicMock()
-        fake_vs.search_dense.return_value = (_match("2024-revenue-drivers", 0.88, year=2024),)
+        fake_vs.search_dense.return_value = (
+            _match("2024-revenue-drivers", 0.88, year=2024),
+        )
 
         hr = HybridRetriever(reports=reports, vector_store=fake_vs)
         hits = hr.search(

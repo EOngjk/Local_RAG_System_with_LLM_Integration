@@ -10,7 +10,7 @@ Design pattern:
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Any, Optional
+from typing import Any
 
 from finrag.config import Settings, load_settings
 
@@ -19,7 +19,7 @@ from finrag.config import Settings, load_settings
 def _build_chat_model(
     provider: str,
     model_name: str,
-    api_key: Optional[str],
+    api_key: str | None,
     base_url: str,
     temperature: float,
 ) -> Any:
@@ -56,7 +56,7 @@ def _build_chat_model(
 def _build_embedding_model(
     provider: str,
     model_name: str,
-    api_key: Optional[str],
+    api_key: str | None,
     base_url: str,
 ) -> Any:
     if provider == "gemini":
@@ -96,7 +96,7 @@ def _build_embedding_model(
 
 
 def get_chat_model(
-    settings: Optional[Settings] = None,
+    settings: Settings | None = None,
     *,
     temperature: float = 0.0,
 ) -> Any:
@@ -113,7 +113,7 @@ def get_chat_model(
     )
 
 
-def get_embedding_model(settings: Optional[Settings] = None) -> Any:
+def get_embedding_model(settings: Settings | None = None) -> Any:
     """Return a cached embedding model configured from Settings."""
     cfg = settings or load_settings()
     cfg.validate_for_embeddings()

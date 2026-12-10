@@ -6,10 +6,8 @@ and local offline execution (Ollama / FastEmbed) via a single `.env` file.
 
 from __future__ import annotations
 
-import os
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,7 +29,7 @@ class Settings(BaseSettings):
     embedding_provider: Literal["gemini", "ollama", "fastembed"] = "gemini"
 
     # Google Gemini API (primary)
-    gemini_api_key: Optional[str] = None
+    gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.5-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
 
@@ -44,7 +42,7 @@ class Settings(BaseSettings):
     # Retrieval & Agentic RAG bounds
     default_top_k: int = Field(default=5, ge=1)
     rerank_top_n: int = Field(default=3, ge=1)
-    max_crag_retries: int = Field(default=2, ge=1)
+    max_crag_retries: int = Field(default=3, ge=1)
 
     # SEC EDGAR fair-access header
     sec_user_agent: str = "FinRAG-Portfolio/0.2 (contact@example.com)"
@@ -77,13 +75,13 @@ class Settings(BaseSettings):
 
     def safe_summary(self) -> dict:
         """Return a display-safe summary with secrets redacted."""
-        has_gemini_key = bool(
-            self.gemini_api_key
-        )
+        has_gemini_key = bool(self.gemini_api_key)
         return {
             "llm_provider": self.llm_provider,
             "active_chat_model": (
-                self.gemini_model if self.llm_provider == "gemini" else self.ollama_model
+                self.gemini_model
+                if self.llm_provider == "gemini"
+                else self.ollama_model
             ),
             "embedding_provider": self.embedding_provider,
             "active_embedding_model": {
@@ -99,7 +97,7 @@ class Settings(BaseSettings):
         }
 
 
-def load_settings(env_file: Optional[Path] = None) -> Settings:
+def load_settings(env_file: Path | None = None) -> Settings:
     """Load settings from `.env` and environment variables."""
     if env_file is not None:
         return Settings(_env_file=env_file)

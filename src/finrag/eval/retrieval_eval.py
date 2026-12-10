@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Callable, Optional, Sequence
+from collections.abc import Callable, Sequence
 
 from finrag.models import AnnualReport, PassageMatch
 from finrag.retrieval.bm25 import search_passages
@@ -23,7 +23,8 @@ def evaluate_search(
     cases: Sequence[dict],
     reports: Sequence[AnnualReport],
     top_k: int = 3,
-    retriever_fn: Optional[Callable[[str, Sequence[AnnualReport], int], Sequence[PassageMatch]]] = None,
+    retriever_fn: Callable[[str, Sequence[AnnualReport], int], Sequence[PassageMatch]]
+    | None = None,
 ) -> dict:
     """Evaluate a retriever over labeled `(query, relevant_passage_ids)` cases."""
     if not cases:

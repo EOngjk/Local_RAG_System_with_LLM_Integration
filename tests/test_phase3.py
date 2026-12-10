@@ -12,13 +12,13 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from finrag.generation.synthesizer import (  # noqa: E402
+from finrag.generation.synthesizer import (
     GroundedResponse,
     format_evidence_context,
     synthesize_answer,
     verify_citations,
 )
-from finrag.models import Citation, MetricAnswer, MetricInput, PassageMatch  # noqa: E402
+from finrag.models import Citation, MetricAnswer, MetricInput, PassageMatch
 
 
 def _sample_passage(pid: str = "hsbc-2025-p3-c1") -> PassageMatch:
@@ -65,7 +65,9 @@ def _sample_metric() -> MetricAnswer:
 class Phase3Tests(unittest.TestCase):
     def test_empty_evidence_abstains_without_calling_llm(self) -> None:
         fake_llm = mock.MagicMock()
-        res = synthesize_answer("What was HSBC 2026 forecast?", passages=(), llm=fake_llm)
+        res = synthesize_answer(
+            "What was HSBC 2026 forecast?", passages=(), llm=fake_llm
+        )
 
         self.assertTrue(res.abstained)
         self.assertEqual(res.confidence, "low")

@@ -1,9 +1,10 @@
 """Universal local PDF-to-Markdown loader for annual reports (e.g., HKEX / global filings)."""
 
-import pymupdf4llm
 import re
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence, Tuple
+
+import pymupdf4llm
 
 from finrag.ingestion.chunker import chunk_markdown_pages
 from finrag.models import AnnualReport
@@ -16,8 +17,8 @@ def _slugify(text: str) -> str:
 def extract_pdf_markdown_pages(
     pdf_path: Path,
     *,
-    page_numbers: Optional[Sequence[int]] = None,
-) -> Tuple[Tuple[int, str], ...]:
+    page_numbers: Sequence[int] | None = None,
+) -> tuple[tuple[int, str], ...]:
     """Convert a local PDF into `(1_based_page_number, markdown_text)` tuples."""
     if not pdf_path.is_file():
         raise FileNotFoundError(f"PDF file not found: {pdf_path}")
@@ -49,7 +50,7 @@ def load_pdf_as_report(
     scale: str = "million",
     accounting_standard: str = "Unknown",
     filing_type: str = "Annual Report (PDF)",
-    page_numbers: Optional[Sequence[int]] = None,
+    page_numbers: Sequence[int] | None = None,
     chunk_size: int = 800,
     chunk_overlap: int = 120,
 ) -> AnnualReport:

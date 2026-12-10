@@ -7,8 +7,8 @@ returning exact `Decimal` results tied to source page citations.
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
-from typing import Optional, Sequence
+from collections.abc import Sequence
+from decimal import ROUND_HALF_UP, Decimal
 
 from finrag.models import AnnualReport, Citation, MetricAnswer, MetricInput, ReportFact
 
@@ -33,7 +33,9 @@ def build_citation(report: AnnualReport, page: int, locator: str) -> Citation:
 def _get_fact(report: AnnualReport, metric: str) -> ReportFact:
     fact = report.facts.get(metric)
     if fact is None:
-        raise ValueError(f"Metric '{metric}' is unavailable in the {report.year} report")
+        raise ValueError(
+            f"Metric '{metric}' is unavailable in the {report.year} report"
+        )
     return fact
 
 
@@ -47,7 +49,7 @@ def _metric_input(report: AnnualReport, fact: ReportFact) -> MetricInput:
 
 
 def _filter_by_issuer(
-    reports: Sequence[AnnualReport], issuer: Optional[str] = None
+    reports: Sequence[AnnualReport], issuer: str | None = None
 ) -> Sequence[AnnualReport]:
     if not issuer:
         distinct_issuers = {report.issuer for report in reports}
@@ -73,7 +75,7 @@ def calculate_metric(
     metric: str,
     year: int,
     reports: Sequence[AnnualReport],
-    issuer: Optional[str] = None,
+    issuer: str | None = None,
 ) -> MetricAnswer:
     """Compute a deterministic financial metric for one issuer and fiscal year."""
     scoped = _filter_by_issuer(reports, issuer=issuer)
@@ -85,7 +87,9 @@ def calculate_metric(
     if metric == "revenue_growth":
         previous = reports_by_year.get(year - 1)
         if previous is None:
-            raise ValueError(f"Revenue growth for {year} requires a report for {year - 1}")
+            raise ValueError(
+                f"Revenue growth for {year} requires a report for {year - 1}"
+            )
         if (previous.issuer, previous.currency, previous.scale) != (
             current.issuer,
             current.currency,
@@ -98,12 +102,14 @@ def calculate_metric(
         if previous_revenue.unit != current_revenue.unit:
             raise ValueError("Revenue growth inputs must use the same unit")
         if previous_revenue.amount == 0:
-            raise ValueError("Revenue growth is undefined when prior-year revenue is zero")
+            raise ValueError(
+                "Revenue growth is undefined when prior-year revenue is zero"
+            )
 
         value = (
             (current_revenue.amount - previous_revenue.amount)
             / previous_revenue.amount
-            * Decimal("100")
+            * Decimal(100)
         ).quantize(_PRECISION, rounding=ROUND_HALF_UP)
 
         warnings = ()
@@ -134,7 +140,7 @@ def calculate_metric(
         if revenue.unit != net_profit.unit:
             raise ValueError("Net profit and revenue must use the same unit")
 
-        value = (net_profit.amount / revenue.amount * Decimal("100")).quantize(
+        value = (net_profit.amount / revenue.amount * Decimal(100)).quantize(
             _PRECISION, rounding=ROUND_HALF_UP
         )
         return MetricAnswer(
@@ -157,7 +163,7 @@ def calculate_metric(
         if revenue.unit != pretax.unit:
             raise ValueError("Pre-tax profit and revenue must use the same unit")
 
-        value = (pretax.amount / revenue.amount * Decimal("100")).quantize(
+        value = (pretax.amount / revenue.amount * Decimal(100)).quantize(
             _PRECISION, rounding=ROUND_HALF_UP
         )
         return MetricAnswer(
@@ -180,7 +186,7 @@ def calculate_metric(
         if net_profit.unit != equity.unit:
             raise ValueError("Net profit and total equity must use the same unit")
 
-        value = (net_profit.amount / equity.amount * Decimal("100")).quantize(
+        value = (net_profit.amount / equity.amount * Decimal(100)).quantize(
             _PRECISION, rounding=ROUND_HALF_UP
         )
         return MetricAnswer(

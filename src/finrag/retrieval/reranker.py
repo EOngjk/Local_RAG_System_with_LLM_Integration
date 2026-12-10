@@ -1,8 +1,8 @@
 """Lightweight ONNX cross-encoder reranker using FlashRank (no PyTorch required)."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from functools import lru_cache
-from typing import Sequence, Tuple
 
 from finrag.models import PassageMatch
 
@@ -26,7 +26,7 @@ def rerank_matches(
     *,
     top_n: int = 3,
     model_name: str = DEFAULT_RERANKER_MODEL,
-) -> Tuple[PassageMatch, ...]:
+) -> tuple[PassageMatch, ...]:
     """Re-score candidate `PassageMatch`es with a cross-encoder and return top_n."""
     if not matches:
         return ()
@@ -38,8 +38,7 @@ def rerank_matches(
     ranker = _load_ranker(model_name)
     by_id = {m.passage_id: m for m in matches}
     payload = [
-        {"id": m.passage_id, "text": f"{m.citation.locator}: {m.text}"}
-        for m in matches
+        {"id": m.passage_id, "text": f"{m.citation.locator}: {m.text}"} for m in matches
     ]
 
     ranked = ranker.rerank(RerankRequest(query=query, passages=payload))

@@ -1,7 +1,8 @@
 """This file is the shared AgentState + Pydantic schemas for the Planner, Grader and Rewriter."""
+
 """Typed LangGraph state and structured LLM schemas for the Agentic RAG workflow."""
 
-from typing import List, Literal, Optional, TypedDict
+from typing import Literal, TypedDict
 
 from pydantic import BaseModel, Field
 
@@ -27,7 +28,7 @@ class MetricRequest(BaseModel):
 class QueryPlan(BaseModel):
     """Structured execution plan produced by the Planner node."""
 
-    metric_requests: List[MetricRequest] = Field(
+    metric_requests: list[MetricRequest] = Field(
         default_factory=list,
         description="Zero or more deterministic calculations to run via calculator.py.",
     )
@@ -35,15 +36,15 @@ class QueryPlan(BaseModel):
         default=False,
         description="True if the user wants a side-by-side peer comparison (e.g., HSBC vs JPM).",
     )
-    search_query: Optional[str] = Field(
+    search_query: str | None = Field(
         default=None,
         description="Focused search query for qualitative filing context, or null if pure math.",
     )
-    search_ticker: Optional[str] = Field(
+    search_ticker: str | None = Field(
         default=None,
         description="Optional ticker filter ('HSBC' or 'JPM') for passage retrieval.",
     )
-    search_year: Optional[int] = Field(
+    search_year: int | None = Field(
         default=None,
         description="Optional 4-digit year filter for passage retrieval.",
     )
@@ -73,18 +74,18 @@ class AgentState(TypedDict, total=False):
 
     # Input
     question: str
-    available_tickers: List[str]
-    available_years: List[int]
+    available_tickers: list[str]
+    available_years: list[int]
 
     # Planner output
     plan: QueryPlan
 
     # Tool execution state
-    metrics: List[MetricAnswer]
-    peer_warnings: List[str]
-    tool_errors: List[str]
-    current_search_query: Optional[str]
-    passages: List[PassageMatch]
+    metrics: list[MetricAnswer]
+    peer_warnings: list[str]
+    tool_errors: list[str]
+    current_search_query: str | None
+    passages: list[PassageMatch]
 
     # CRAG self-reflection loop state
     retrieval_relevant: bool
@@ -94,4 +95,4 @@ class AgentState(TypedDict, total=False):
 
     # Final output & observability trace
     final_response: GroundedResponse
-    trace: List[str]
+    trace: list[str]

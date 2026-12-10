@@ -4,20 +4,22 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Sequence
 from dataclasses import asdict
-from typing import Optional, Sequence
 
+from finrag.agent.graph import run_agent
 from finrag.config import load_settings
-from finrag.eval.retrieval_eval import evaluate_search
+from finrag.eval.retrieval_eval import (
+    benchmark_retrievers,
+    evaluate_search,
+    search_passages,
+)
+from finrag.ingestion.sec_edgar import fetch_sec_reports, save_reports_json
+from finrag.retrieval.hybrid import HybridRetriever
+from finrag.retrieval.vector_store import FilingVectorStore
 from finrag.router import answer_question
 from finrag.tools.fact_store import load_reports
-from finrag.ingestion.sec_edgar import (
-    fetch_sec_reports,
-    save_reports_json
-)
-from finrag.retrieval.vector_store import FilingVectorStore
-from finrag.agent.graph import run_agent
-from finrag.retrieval.hybrid import HybridRetriever
+
 
 def _print_json(value: object) -> None:
     print(json.dumps(value, ensure_ascii=False, indent=2, default=str))
@@ -36,28 +38,37 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ask.add_argument("question")
     ask.add_argument("--top-k", type=int, default=3)
-    ask.add_argument("--issuer", type=str, default=None, help="Filter by issuer name or ticker")
+    ask.add_argument(
+        "--issuer", type=str, default=None, help="Filter by issuer name or ticker"
+    )
 
     evaluate = commands.add_parser(
         "evaluate-search", help="Evaluate qualitative retrieval on labeled cases"
     )
     evaluate.add_argument("--top-k", type=int, default=3)
 
-    commands.add_parser("sources", help="List official HKEX / global source discovery links")
     commands.add_parser(
-        "check-config", help="Display active LLM and embedding configuration (secrets redacted)"
+        "sources", help="List official HKEX / global source discovery links"
+    )
+    commands.add_parser(
+        "check-config",
+        help="Display active LLM and embedding configuration (secrets redacted)",
     )
 
     ingest = commands.add_parser(
-        "ingest", help="Fetch SEC EDGAR filings (default: HSBC & JPM, 3 years) into data/processed/"
+        "ingest",
+        help="Fetch SEC EDGAR filings (default: HSBC & JPM, 3 years) into data/processed/",
     )
     ingest.add_argument(
         "--tickers", nargs="+", default=["HSBC", "JPM"], help="Tickers to fetch"
     )
-    ingest.add_argument("--years", type=int, default=3, help="Number of fiscal years per ticker")
-    
+    ingest.add_argument(
+        "--years", type=int, default=3, help="Number of fiscal years per ticker"
+    )
+
     commands.add_parser(
-        "index", help="Embed and index processed filings into ChromaDB (data/index/chroma/)"
+        "index",
+        help="Embed and index processed filings into ChromaDB (data/index/chroma/)",
     )
 
     agent_cmd = commands.add_parser(
@@ -65,10 +76,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     agent_cmd.add_argument("question", help="Analyst question to answer")
 
+    bench = commands.add_parser(
+        "benchmark",
+        help="Compare BM25 vs Dense vs Hybrid RRF vs Hybrid+FlashRank on labeled eval cases",
+    )
+    bench.add_argument("--top-k", type=int, default=3)
     return parser
 
 
-def main(argv: Optional[Sequence[str]] = None) -> None:
+def main(argv: Sequence[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
     settings = load_settings()
@@ -76,7 +92,9 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     try:
         if args.command == "ask":
             reports = load_reports(settings.demo_dir / "synthetic_annual_reports.json")
-            result = answer_question(args.question, reports, top_k=args.top_k, issuer=args.issuer)
+            result = answer_question(
+                args.question, reports, top_k=args.top_k, issuer=args.issuer
+            )
             _print_json(asdict(result))
         elif args.command == "evaluate-search":
             reports = load_reports(settings.demo_dir / "synthetic_annual_reports.json")
@@ -139,8 +157,43 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
                     "trace": state.get("trace", []),
                 }
             )
+        elif args.command == "benchmark":
+            reports = load_reports(settings.demo_dir / "synthetic_annual_reports.json")
+            cases_path = settings.data_dir / "eval" / "retrieval_cases.json"
+            with cases_path.open("r", encoding="utf-8") as file:
+                cases = json.load(file)["cases"]
+
+            # Use a dedicated eval Chroma collection so we don't mix with SEC filings
+            eval_vs = FilingVectorStore(
+                persist_dir=settings.index_dir / "chroma_eval",
+                settings=settings,
+                collection_name="eval_benchmark",
+            )
+            eval_vs.index_reports(reports)
+            hybrid = HybridRetriever(reports, eval_vs)
+
+            results = benchmark_retrievers(
+                cases,
+                reports,
+                retrievers={
+                    "BM25 (rank-bm25)": lambda q, r, k: search_passages(q, r, top_k=k),
+                    "Dense (ChromaDB)": lambda q, _r, k: eval_vs.search_dense(
+                        q, top_k=k
+                    ),
+                    "Hybrid RRF": lambda q, _r, k: hybrid.search(
+                        q, top_k=k, use_reranker=False
+                    ),
+                    "Hybrid RRF + FlashRank": lambda q, _r, k: hybrid.search(
+                        q, top_k=k, use_reranker=True
+                    ),
+                },
+                top_k=args.top_k,
+            )
+            _print_json(results)
         else:
-            with (settings.demo_dir / "source_catalog.json").open("r", encoding="utf-8") as file:
+            with (settings.demo_dir / "source_catalog.json").open(
+                "r", encoding="utf-8"
+            ) as file:
                 _print_json(json.load(file))
     except ValueError as error:
         parser.error(str(error))

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Optional, Sequence, Tuple
+from collections.abc import Sequence
 
 from finrag.models import AnnualReport, QuestionAnswer
 from finrag.retrieval.bm25 import search_passages
@@ -12,7 +12,7 @@ from finrag.tools.calculator import calculate_metric
 _YEAR_PATTERN = re.compile(r"\b(20\d{2})\b")
 
 
-def route_question(query: str) -> Tuple[str, Optional[int]]:
+def route_question(query: str) -> tuple[str, int | None]:
     """Rule-based baseline router (will be replaced by the LangGraph Planner in Phase 4)."""
     if not isinstance(query, str) or not query.strip():
         raise ValueError("Question must not be empty")
@@ -43,7 +43,7 @@ def answer_question(
     query: str,
     reports: Sequence[AnnualReport],
     top_k: int = 3,
-    issuer: Optional[str] = None,
+    issuer: str | None = None,
 ) -> QuestionAnswer:
     """Answer a question via deterministic calculation or year-filtered BM25 retrieval."""
     if not reports:
@@ -56,7 +56,9 @@ def answer_question(
     )
 
     if intent in ("revenue_growth", "net_profit_margin"):
-        target_year = year if year is not None else max(report.year for report in reports)
+        target_year = (
+            year if year is not None else max(report.year for report in reports)
+        )
         result = calculate_metric(intent, target_year, reports, issuer=issuer)
         return QuestionAnswer(
             intent=intent,

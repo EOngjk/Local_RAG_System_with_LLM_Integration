@@ -1,6 +1,7 @@
 """Compiled LangGraph StateGraph for the Agentic Financial Filing RAG."""
 
-from typing import Any, Literal, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any, Literal
 
 from langgraph.graph import END, START, StateGraph
 
@@ -23,8 +24,8 @@ def build_agent_graph(
     reports: Sequence[AnnualReport],
     retriever: Any,
     *,
-    settings: Optional[Settings] = None,
-    llm: Optional[Any] = None,
+    settings: Settings | None = None,
+    llm: Any | None = None,
 ):
     """Assemble and compile the 5-node LangGraph Agentic RAG workflow."""
     nodes = AgentNodes(reports, retriever, settings=settings, llm=llm)
@@ -58,8 +59,8 @@ def run_agent(
     reports: Sequence[AnnualReport],
     retriever: Any,
     *,
-    settings: Optional[Settings] = None,
-    llm: Optional[Any] = None,
+    settings: Settings | None = None,
+    llm: Any | None = None,
 ) -> AgentState:
     """Run the compiled Agentic RAG graph on a user question and return final state."""
     cfg = settings or load_settings()

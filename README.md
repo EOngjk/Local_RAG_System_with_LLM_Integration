@@ -1,96 +1,164 @@
 # Financial Filing Agentic RAG (`finrag`)
 
-An auditable, **Agentic RAG** analyst for global annual reports (SEC EDGAR Form `20-F` / `10-K` and worldwide local PDF filings such as HKEX annual reports), built around two strict engineering principles:
+An auditable, **Agentic RAG** financial analyst for global annual reports—supporting automated **SEC EDGAR** filings (**HSBC Form `20-F` / IFRS** & **JPMorgan Chase Form `10-K` / US-GAAP**) alongside universal **local PDF ingestion** (e.g., HKEX annual reports via `PyMuPDF4LLM`).
 
-1. **Deterministic Financial Math:** LLMs never perform financial arithmetic. Metrics (YoY growth, margins, ratios, peer comparisons) route to exact Python `Decimal` calculations over audited facts with explicit currency, accounting-standard (IFRS vs. US-GAAP), unit, and page citations.
-2. **Evidence-Grounded Agentic Retrieval:** Qualitative and multi-hop questions use hybrid retrieval (BM25 + Dense RRF + metadata filtering + ONNX FlashRank reranking) inside a LangGraph workflow with Corrective RAG (CRAG) relevance grading, bounded query rewriting, and safe abstention.
+Built around two core production AI engineering principles:
 
-> **Work in Progress:** Currently being built phase-by-phase on `feat/rag-v2-upgrade`.
-> - [x] **Phase 0:** Unified `src/finrag/` architecture, sanitized repository, dual Gemini API / Ollama provider layer
-> - [x] **Phase 1:** Dual ingestion (`HSBC` 20-F + `JPM` 10-K via SEC EDGAR + universal `PyMuPDF4LLM` PDF-to-Markdown loader) & expanded `Decimal` calculator
-> - [ ] **Phase 2:** Production Hybrid Retrieval (ChromaDB + persisted BM25 + RRF + metadata pre-filtering + FlashRank) & retrieval benchmark
-> - [ ] **Phase 3:** Grounded Gemini/Ollama generation with structured inline citations & abstention
-> - [ ] **Phase 4:** LangGraph Agentic workflow (Planner + Tool Router + CRAG Grader/Rewriter + Citation Verifier)
-> - [ ] **Phase 5:** End-to-end 30–40 case evaluation suite & Streamlit showcase dashboard
+1. **Deterministic Financial Math (Zero LLM Arithmetic):** Financial ratios (`revenue_growth`, `net_profit_margin`, `pretax_margin`, `roe`) and peer comparisons (`compare_peers`) route to exact Python `Decimal` calculations over audited XBRL facts—complete with formulas, unit/currency validation, clickable SEC filing citations, and automatic **IFRS vs. US-GAAP** cross-standard warnings.
+2. **Controlled Agentic Retrieval (LangGraph + CRAG):** Complex and multi-part analyst questions flow through a 5-node **LangGraph** state machine (`plan → execute_tools → grade_retrieval → rewrite_query → synthesize`) backed by **Hybrid Retrieval** (`rank-bm25` + ChromaDB cosine search fused via Reciprocal Rank Fusion + ONNX `FlashRank` cross-encoder reranking), **Corrective RAG (CRAG)** relevance grading with bounded query rewriting, programmatic citation verification, and safe abstention.
+
+### Project Milestones
+- [x] **Phase 0:** Unified `src/finrag/` package, `pydantic-settings` dual Gemini API / Ollama config, `rank-bm25` baseline
+- [x] **Phase 1:** Dual ingestion (`HSBC` 20-F + `JPM` 10-K via SEC EDGAR XBRL/HTML + `PyMuPDF4LLM` PDF-to-Markdown loader), structure-aware chunker, expanded `Decimal` calculator
+- [x] **Phase 2:** Persistent ChromaDB vector store, Reciprocal Rank Fusion (RRF), metadata pre-filtering, and ONNX FlashRank cross-encoder reranking
+- [x] **Phase 3:** Grounded LLM synthesis with Pydantic structured outputs (`GroundedResponse`), programmatic citation verification, and short-circuit abstention
+- [x] **Phase 4:** 5-node LangGraph Agentic RAG workflow (Planner, Tool Executor, CRAG Grader, Query Rewriter loop, Synthesizer) + `finrag agent` CLI
+- [x] **Phase 5:** Interactive Streamlit showcase UI (live trace, formula cards, custom PDF uploader) + 13-case 4-way retrieval benchmark
+
+---
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    subgraph ING["1. Dual Ingestion Pipeline"]
-        SEC["SEC EDGAR API (HSBC 20-F / JPM 10-K)"] --> XBRL["Audited XBRL Facts"]
-        SEC --> HTML["Filing Narrative Sections"]
+    subgraph ING["1. Dual Ingestion & Indexing Pipeline"]
+        SEC["SEC EDGAR API (HSBC 20-F IFRS / JPM 10-K US-GAAP)"] --> XBRL["Audited XBRL Facts (USD millions)"]
+        SEC --> HTML["Filing Narrative HTML"]
         PDF["Local Annual Report PDFs (e.g., HKEX)"] --> MD["PyMuPDF4LLM (PDF to Markdown)"]
-        HTML --> CHK["Structure-Aware Chunker (issuer, year, section, page)"]
+        HTML --> CHK["Structure-Aware Chunker (section headings + intact tables)"]
         MD --> CHK
         XBRL --> FS["Validated Fact Store (Decimal)"]
-        CHK --> VDB["ChromaDB (Open-Source Vector DB)"]
-        CHK --> BM["BM25 Index (rank-bm25)"]
+        CHK --> VDB["ChromaDB (Cosine Vector DB + Metadata Pre-Filter)"]
+        CHK --> BM["BM25Plus Index (rank-bm25)"]
     end
 
-    subgraph AGT["2. Agentic RAG Workflow (LangGraph)"]
-        Q["User Question"] --> PL["Planner Node (Gemini API / Ollama)"]
-        PL -->|"Quantitative Sub-task"| CALC["Deterministic Decimal Calculator"]
-        FS --> CALC
-        PL -->|"Qualitative Sub-task"| RET["Hybrid Retriever (ChromaDB + BM25 RRF + Metadata Filter + FlashRank)"]
-        VDB --> RET
-        BM --> RET
-        RET --> GR["CRAG Retrieval Grader"]
-        GR -->|"Low Relevance (retry <= 2)"| RW["Query Rewriter"]
-        RW --> RET
-        GR -->|"Still Insufficient"| AB["Safe Abstention"]
-        GR -->|"Relevant Evidence"| SYN["Grounded Synthesizer (Inline Citations)"]
-        CALC --> SYN
-        SYN --> VER["Citation & Number Verifier"]
-        VER --> OUT["Cited Analyst Brief + Reasoning Trace"]
+    subgraph AGT["2. Controlled Agentic RAG Workflow (LangGraph)"]
+        Q["User Question"] --> PL["1. plan (Gemini / Ollama)<br/>QueryPlan: metrics + search_query + filters"]
+        PL --> TOOLS["2. execute_tools (Pure Python)<br/>calculator.py + compare_peers + HybridRetriever"]
+        FS --> TOOLS
+        VDB --> TOOLS
+        BM --> TOOLS
+        TOOLS --> GR["3. grade_retrieval (CRAG LLM)<br/>Rejects cover-page / boilerplate hits"]
+        GR -->|"Irrelevant & retry < max_crag_retries"| RW["4. rewrite_query (LLM)<br/>Formal 10-K / 20-F terminology"]
+        RW -->|"CRAG Loop"| TOOLS
+        GR -->|"Relevant / Pure Math / Retries Exhausted"| SYN["5. synthesize (Phase 3 LLM)<br/>Pydantic GroundedResponse + Citation Verifier"]
+        SYN --> OUT["Cited Analyst Brief + Formula Cards + Reasoning Trace"]
     end
 ```
 
-### Module Layout
+---
+
+## Repository Structure
 
 ```text
-src/finrag/
-├── config.py          # Pydantic BaseSettings (.env driven: Gemini API primary + Ollama optional)
-├── llm.py             # Cached LLM & Embedding factory (Gemini / Ollama / FastEmbed)
-├── models.py          # Immutable domain contracts (AnnualReport, ReportFact, Citation, Answer)
-├── router.py          # Fast deterministic offline baseline router
-├── cli.py             # CLI entry point (ask, evaluate-search, sources, check-config)
-├── ingestion/         # [Phase 1] SEC EDGAR (20-F/10-K) + PyMuPDF4LLM (PDF -> Markdown) + chunker
-├── tools/             # Validated fact_store.py + deterministic Decimal calculator.py
-├── retrieval/         # bm25.py (rank-bm25) + [Phase 2] ChromaDB hybrid RRF + FlashRank reranker
-├── agent/             # [Phase 4] LangGraph Planner, Tool Executor, CRAG Grader & Verifier
-└── eval/              # Retrieval metrics (Recall@k, MRR, NDCG@k) + [Phase 5] end-to-end RAG eval
+Local_RAG_System_with_LLM_Integration/
+├── app/
+│   └── streamlit_app.py             # Interactive showcase UI (presets, live trace, custom PDF upload)
+├── data/
+│   ├── demo/                        # Offline synthetic fixture for fast CI unit tests
+│   └── eval/
+│       └── retrieval_cases.json     # 13 labeled exact, paraphrased & multi-year benchmark cases
+├── src/finrag/
+│   ├── config.py                    # Pydantic BaseSettings (.env driven: Gemini primary + Ollama/FastEmbed)
+│   ├── llm.py                       # @lru_cache LLM & Embedding factory (lazy SDK imports)
+│   ├── models.py                    # Immutable (@dataclass(frozen=True)) domain contracts
+│   ├── router.py                    # Fast deterministic offline baseline router
+│   ├── cli.py                       # CLI: ingest, index, agent, benchmark, ask, evaluate-search, check-config, sources
+│   ├── ingestion/
+│   │   ├── chunker.py               # Structure-aware Markdown chunker (preserves headings & tables)
+│   │   ├── pdf_loader.py            # Universal local PDF-to-Markdown loader (PyMuPDF4LLM)
+│   │   └── sec_edgar.py             # SEC EDGAR fetcher for HSBC (20-F, IFRS) & JPM (10-K, US-GAAP)
+│   ├── tools/
+│   │   ├── fact_store.py            # Strict JSON loader (Decimal parsing, duplicate/schema validation)
+│   │   └── calculator.py            # Deterministic Decimal math (revenue_growth, margins, roe, compare_peers)
+│   ├── retrieval/
+│   │   ├── bm25.py                  # rank-bm25 (BM25Plus) with year/issuer pre-filtering
+│   │   ├── vector_store.py          # Persistent ChromaDB (cosine space + native `where` filtering)
+│   │   ├── reranker.py              # Lightweight ONNX FlashRank cross-encoder (CPU, no PyTorch)
+│   │   └── hybrid.py                # Reciprocal Rank Fusion (RRF) + optional FlashRank reranking
+│   ├── generation/
+│   │   └── synthesizer.py           # GroundedResponse structured output, citation verifier & abstention
+│   ├── agent/
+│   │   ├── state.py                 # LangGraph AgentState + Planner/Grader/Rewriter Pydantic schemas
+│   │   ├── nodes.py                 # 5 agent nodes (plan, execute_tools, grade_retrieval, rewrite_query, synthesize)
+│   │   └── graph.py                 # Compiled LangGraph StateGraph with bounded CRAG conditional edge
+│   └── eval/
+│       └── retrieval_eval.py        # Recall@k, MRR, Precision@k, NDCG@k + multi-retriever benchmark
+├── tests/                           # 28 offline unit tests (test_core, test_phase1..test_phase4)
+├── pyproject.toml                   # Modern packaging & exact laptop-friendly dependencies
+└── .env.example                     # Configuration template (secrets excluded via .gitignore)
 ```
+
+---
 
 ## Quickstart
 
-### 1. Configure environment
-
-```powershell
-Copy-Item .env.example .env
-# Add your GEMINI_API_KEY (or set LLM_PROVIDER=ollama for local mode)
-```
-
-### 2. Install package (with `uv`)
-
+### 1. Install dependencies (with `uv`)
 ```powershell
 uv sync --python 3.11 --extra dev
 ```
 
-### 3. Run offline synthetic demo & tests
-
-The synthetic demo fixture (`data/demo/synthetic_annual_reports.json`) runs completely offline with no API keys required:
-
+### 2. Configure `.env`
 ```powershell
-uv run finrag ask "What was revenue growth in 2025?"
-uv run finrag ask "Calculate net profit margin for 2025."
-uv run finrag ask "What drove revenue growth and fee income in 2024?"
-uv run finrag evaluate-search --top-k 3
-uv run finrag check-config
-uv run pytest -v
+Copy-Item .env.example .env
 ```
+Set `GEMINI_API_KEY` (and `SEC_USER_AGENT="FinRAG-Portfolio/0.2 (your.email@example.com)"`) in `.env`.
+- **Cloud API (default, laptop-friendly):** `LLM_PROVIDER=gemini`, `EMBEDDING_PROVIDER=gemini`
+- **Local offline mode:** `LLM_PROVIDER=ollama`, `EMBEDDING_PROVIDER=ollama` (or `fastembed` for lightweight CPU ONNX embeddings without PyTorch)
+
+Verify your active configuration (secrets are automatically redacted):
+```powershell
+uv run finrag check-config
+```
+
+### 3. Ingest Real Filings & Build the Vector Index
+```powershell
+# Download 3 years of HSBC (Form 20-F, IFRS) and JPM (Form 10-K, US-GAAP) from SEC EDGAR
+uv run finrag ingest --tickers HSBC JPM --years 3
+
+# Embed chunks in batches into persistent ChromaDB (data/index/chroma/)
+uv run finrag index
+```
+
+### 4. Query the Agentic RAG (CLI or Streamlit UI)
+```powershell
+# Run the full LangGraph Agentic RAG via CLI
+uv run finrag agent "Compare HSBC and JPM ROE in 2025 and explain any context from HSBC's filing."
+
+# Launch the interactive Streamlit dashboard (with live trace & custom PDF upload)
+uv run streamlit run app/streamlit_app.py
+```
+
+### 5. Run Offline Unit Tests & Retrieval Benchmark
+```powershell
+# 28 fast offline unit tests (no API keys or network required)
+uv run python -m unittest discover -s tests -v
+
+# 4-way retrieval benchmark (requires embedding provider)
+uv run finrag benchmark --top-k 3
+
+# Lint & format check
+uv run ruff check src tests app
+```
+
+---
+
+## Retrieval Benchmark (`uv run finrag benchmark --top-k 3`)
+
+Evaluated on 13 exact, paraphrased, and multi-year queries in [retrieval_cases.json](data/eval/retrieval_cases.json):
+
+| Retriever | Recall@3 | MRR | Precision@3 | NDCG@3 |
+| :--- | :---: | :---: | :---: | :---: |
+| BM25 (`rank-bm25`) | 1.0000 | 0.9615 | 0.3846 | 0.9716 |
+| Dense (`ChromaDB`) | 1.0000 | 1.0000 | 0.3846 | 1.0000 |
+| Hybrid RRF (`BM25 + ChromaDB`) | 1.0000 | 0.9615 | 0.3846 | 0.9716 |
+| **Hybrid RRF + FlashRank Rerank** | **1.0000** | **1.0000** | **0.3846** | **1.0000** |
+
+> **Engineering Note:** On this compact 13-case synthetic paraphrase suite, Dense already reaches `1.0000`. **Hybrid RRF + FlashRank** matches `1.0000` while preserving two critical production advantages observed on the 600-chunk SEC corpus: (1) BM25 exact-token recall for accounting codes (`IFRS 9`, `CET1`, `ECL`, XBRL tags), and (2) cross-encoder filtering of high-cosine boilerplate (e.g., on live HSBC 20-F queries, Dense scored a front-matter snippet at `0.655` cosine similarity while FlashRank dropped it to `0.0032`, enabling the CRAG grader to reject boilerplate and prevent hallucinations).
+
+---
 
 ## Data Governance & Disclaimer
 
-- **Public filings & redistribution:** Automated ingestion fetches public-domain SEC EDGAR filings (`20-F` / `10-K`, default peer set `HSBC` + `JPM`) locally at runtime; raw filings are excluded via `.gitignore`. For local PDFs downloaded from regional exchanges (e.g., [HKEXnews](https://www1.hkexnews.hk/search/titlesearch.xhtml?lang=en)), verify issuer and exchange reuse terms and never commit confidential or unlicensed documents.
-- **Not investment advice:** This project is an analytical and citation-verification prototype. Always verify reported figures and citations against the original filing before relying on them.
+- **Public filings & redistribution:** `finrag ingest` fetches public-domain SEC EDGAR filings locally into `data/processed/` (excluded via `.gitignore`). For local PDFs uploaded from regional exchanges (e.g., [HKEXnews](https://www1.hkexnews.hk/search/titlesearch.xhtml?lang=en)), verify issuer and exchange reuse terms and never commit confidential or unlicensed documents.
+- **Not investment advice:** This tool is an analytical and citation-verification prototype. Always verify reported figures, formulas, and citations against the original filing before relying on them.

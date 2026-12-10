@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Dict, Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -17,10 +16,10 @@ class Citation:
     page: int
     locator: str
     source_label: str
-    source_url: Optional[str] = None
-    issuer: Optional[str] = None
-    ticker: Optional[str] = None
-    accounting_standard: Optional[str] = None
+    source_url: str | None = None
+    issuer: str | None = None
+    ticker: str | None = None
+    accounting_standard: str | None = None
 
 
 @dataclass(frozen=True)
@@ -33,7 +32,7 @@ class ReportFact:
     unit: str
     page: int
     locator: str
-    xbrl_tag: Optional[str] = None
+    xbrl_tag: str | None = None
 
 
 @dataclass(frozen=True)
@@ -58,9 +57,9 @@ class AnnualReport:
     currency: str
     scale: str
     source_label: str
-    source_url: Optional[str]
-    facts: Dict[str, ReportFact]
-    passages: Tuple[NarrativePassage, ...]
+    source_url: str | None
+    facts: dict[str, ReportFact]
+    passages: tuple[NarrativePassage, ...]
     ticker: str = ""
     filing_type: str = "Annual Report"
     accounting_standard: str = "Unknown"
@@ -95,8 +94,8 @@ class MetricAnswer:
     value: str
     unit: str
     formula: str
-    inputs: Tuple[MetricInput, ...]
-    warnings: Tuple[str, ...] = ()
+    inputs: tuple[MetricInput, ...]
+    warnings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

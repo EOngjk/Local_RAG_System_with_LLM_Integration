@@ -6,20 +6,20 @@ Preserves `#` section headings as metadata, keeps Markdown tables intact
 """
 
 import re
-from typing import List, Sequence, Tuple
+from collections.abc import Sequence
 
 from finrag.models import NarrativePassage
 
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 
 
-def _split_long_text(text: str, chunk_size: int, chunk_overlap: int) -> List[str]:
+def _split_long_text(text: str, chunk_size: int, chunk_overlap: int) -> list[str]:
     """Split long narrative text into overlapping chunks without breaking words."""
     cleaned = text.strip()
     if len(cleaned) <= chunk_size:
         return [cleaned] if cleaned else []
 
-    chunks: List[str] = []
+    chunks: list[str] = []
     start = 0
     while start < len(cleaned):
         end = min(start + chunk_size, len(cleaned))
@@ -44,24 +44,29 @@ def _split_long_text(text: str, chunk_size: int, chunk_overlap: int) -> List[str
     return chunks
 
 
-def _extract_blocks(markdown_text: str, initial_section: str) -> Tuple[List[Tuple[str, str, str]], str]:
+def _extract_blocks(
+    markdown_text: str, initial_section: str
+) -> tuple[list[tuple[str, str, str]], str]:
     """Parse a page's Markdown into `(section, chunk_type, text)` blocks."""
-    blocks: List[Tuple[str, str, str]] = []
+    blocks: list[tuple[str, str, str]] = []
     current_section = initial_section
-    narrative_lines: List[str] = []
-    table_lines: List[str] = []
+    narrative_lines: list[str] = []
+    table_lines: list[str] = []
+
     def flush_narrative() -> None:
         if narrative_lines:
             joined = "\n".join(narrative_lines).strip()
             if joined:
                 blocks.append((current_section, "narrative", joined))
             narrative_lines.clear()
+
     def flush_table() -> None:
         if table_lines:
             joined = "\n".join(table_lines).strip()
             if joined:
                 blocks.append((current_section, "table", joined))
             table_lines.clear()
+
     for raw_line in markdown_text.splitlines():
         line = raw_line.strip()
         # 1. Section heading
@@ -90,19 +95,19 @@ def _extract_blocks(markdown_text: str, initial_section: str) -> Tuple[List[Tupl
 
 
 def chunk_markdown_pages(
-    pages: Sequence[Tuple[int, str]],
+    pages: Sequence[tuple[int, str]],
     source_prefix: str,
     *,
     chunk_size: int = 800,
     chunk_overlap: int = 120,
     min_chunk_chars: int = 30,
-) -> Tuple[NarrativePassage, ...]:
+) -> tuple[NarrativePassage, ...]:
     """Convert `(page_number, markdown_text)` pairs into `NarrativePassage` chunks."""
     if chunk_size < 100:
         raise ValueError("chunk_size must be at least 100 characters")
     if chunk_overlap < 0 or chunk_overlap >= chunk_size:
         raise ValueError("chunk_overlap must be >= 0 and < chunk_size")
-    passages: List[NarrativePassage] = []
+    passages: list[NarrativePassage] = []
     current_section = "General"
     for page_num, markdown_text in pages:
         blocks, current_section = _extract_blocks(markdown_text, current_section)

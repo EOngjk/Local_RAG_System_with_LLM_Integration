@@ -1,7 +1,8 @@
 """LangGraph node implementations for the Agentic Financial Filing RAG."""
 
+from collections.abc import Sequence
 from dataclasses import replace
-from typing import Any, List, Optional, Sequence
+from typing import Any
 
 from langchain_core.prompts import ChatPromptTemplate
 
@@ -74,8 +75,8 @@ class AgentNodes:
         reports: Sequence[AnnualReport],
         retriever: Any,
         *,
-        settings: Optional[Settings] = None,
-        llm: Optional[Any] = None,
+        settings: Settings | None = None,
+        llm: Any | None = None,
     ) -> None:
         self.reports = tuple(reports)
         self.retriever = retriever
@@ -88,7 +89,9 @@ class AgentNodes:
     # --- Node 1: Planner ---
     def plan(self, state: AgentState) -> dict:
         trace = list(state.get("trace", []))
-        planner_chain = _PLANNER_PROMPT | self._chat_model().with_structured_output(QueryPlan)
+        planner_chain = _PLANNER_PROMPT | self._chat_model().with_structured_output(
+            QueryPlan
+        )
         query_plan: QueryPlan = planner_chain.invoke(
             {
                 "question": state["question"],
@@ -116,17 +119,21 @@ class AgentNodes:
     def execute_tools(self, state: AgentState) -> dict:
         trace = list(state.get("trace", []))
         plan = state["plan"]
-        metrics: List[MetricAnswer] = list(state.get("metrics", []))
-        peer_warnings: List[str] = list(state.get("peer_warnings", []))
-        tool_errors: List[str] = list(state.get("tool_errors", []))
+        metrics: list[MetricAnswer] = list(state.get("metrics", []))
+        peer_warnings: list[str] = list(state.get("peer_warnings", []))
+        tool_errors: list[str] = list(state.get("tool_errors", []))
 
         # Run deterministic math only on the first pass (skip during CRAG search retries)
         if state.get("retry_count", 0) == 0 and plan.metric_requests:
             for req in plan.metric_requests:
                 try:
-                    ans = calculate_metric(req.metric, req.year, self.reports, issuer=req.ticker)
+                    ans = calculate_metric(
+                        req.metric, req.year, self.reports, issuer=req.ticker
+                    )
                     metrics.append(ans)
-                    trace.append(f"Calculator: {req.ticker} {req.year} {req.metric} = {ans.value}%")
+                    trace.append(
+                        f"Calculator: {req.ticker} {req.year} {req.metric} = {ans.value}%"
+                    )
                 except ValueError as err:
                     tool_errors.append(f"{req.ticker} {req.year} {req.metric}: {err}")
                     trace.append(f"Calculator error: {err}")
@@ -142,16 +149,23 @@ class AgentNodes:
                 if len(set(same_metric_tickers)) >= 2:
                     try:
                         comp = compare_peers(
-                            first.metric, first.year, self.reports, same_metric_tickers[:2]
+                            first.metric,
+                            first.year,
+                            self.reports,
+                            same_metric_tickers[:2],
                         )
                         peer_warnings.extend(comp["warnings"])
-                        trace.append(f"Peer compare: {comp['spread_percentage_points']}")
+                        trace.append(
+                            f"Peer compare: {comp['spread_percentage_points']}"
+                        )
                     except ValueError:
                         pass
 
         # Attach any peer warnings onto the first metric so synthesizer sees them
         if peer_warnings and metrics:
-            combined_warnings = tuple(dict.fromkeys((*metrics[0].warnings, *peer_warnings)))
+            combined_warnings = tuple(
+                dict.fromkeys((*metrics[0].warnings, *peer_warnings))
+            )
             metrics[0] = replace(metrics[0], warnings=combined_warnings)
 
         # Run hybrid search if a qualitative query is active
@@ -182,7 +196,11 @@ class AgentNodes:
         # Pure-math questions don't need passage grading
         if not state.get("current_search_query"):
             trace.append("CRAG Grader: skipped (no passage search planned)")
-            return {"retrieval_relevant": True, "grade_reason": "No search needed.", "trace": trace}
+            return {
+                "retrieval_relevant": True,
+                "grade_reason": "No search needed.",
+                "trace": trace,
+            }
 
         passages = state.get("passages", [])
         if not passages:
@@ -197,7 +215,9 @@ class AgentNodes:
             f"[{p.passage_id}] ({p.citation.locator}, p.{p.citation.page}): {p.text[:400]}"
             for p in passages
         )
-        grader_chain = _GRADER_PROMPT | self._chat_model().with_structured_output(RetrievalGrade)
+        grader_chain = _GRADER_PROMPT | self._chat_model().with_structured_output(
+            RetrievalGrade
+        )
         grade: RetrievalGrade = grader_chain.invoke(
             {"question": state["question"], "passages_preview": preview}
         )
@@ -212,7 +232,9 @@ class AgentNodes:
     # --- Node 4: Query Rewriter (CRAG Self-Correction) ---
     def rewrite_query(self, state: AgentState) -> dict:
         trace = list(state.get("trace", []))
-        rewriter_chain = _REWRITER_PROMPT | self._chat_model().with_structured_output(RewrittenQuery)
+        rewriter_chain = _REWRITER_PROMPT | self._chat_model().with_structured_output(
+            RewrittenQuery
+        )
         result: RewrittenQuery = rewriter_chain.invoke(
             {
                 "question": state["question"],
@@ -232,7 +254,9 @@ class AgentNodes:
     def synthesize(self, state: AgentState) -> dict:
         trace = list(state.get("trace", []))
         # Only feed passages to the synthesizer if CRAG approved them!
-        approved_passages = state.get("passages", []) if state.get("retrieval_relevant", False) else []
+        approved_passages = (
+            state.get("passages", []) if state.get("retrieval_relevant", False) else []
+        )
         metrics = state.get("metrics", [])
 
         response = synthesize_answer(

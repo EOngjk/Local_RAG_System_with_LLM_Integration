@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Optional, Tuple
 
 from finrag.models import AnnualReport, NarrativePassage, ReportFact
 
@@ -22,7 +21,7 @@ def _required_string(record: dict, key: str, context: str) -> str:
     return value.strip()
 
 
-def _optional_string(record: dict, key: str, context: str) -> Optional[str]:
+def _optional_string(record: dict, key: str, context: str) -> str | None:
     value = record.get(key)
     if value is not None and (not isinstance(value, str) or not value.strip()):
         raise ValueError(f"{context} has an invalid '{key}'")
@@ -55,7 +54,7 @@ def _parse_fact(record: dict, context: str) -> ReportFact:
     )
 
 
-def load_reports(path: Path) -> Tuple[AnnualReport, ...]:
+def load_reports(path: Path) -> tuple[AnnualReport, ...]:
     """Load and strictly validate annual reports from a JSON file.
 
     Supports both single-issuer files (top-level `issuer`) and multi-issuer
@@ -68,7 +67,9 @@ def load_reports(path: Path) -> Tuple[AnnualReport, ...]:
 
     default_issuer = _optional_string(data, "issuer", "Report data")
     default_ticker = _optional_string(data, "ticker", "Report data") or ""
-    default_standard = _optional_string(data, "accounting_standard", "Report data") or "Unknown"
+    default_standard = (
+        _optional_string(data, "accounting_standard", "Report data") or "Unknown"
+    )
 
     reports = []
     seen_ids = set()
@@ -124,7 +125,8 @@ def load_reports(path: Path) -> Tuple[AnnualReport, ...]:
                     section=_required_string(item, "section", passage_context),
                     page=_positive_integer(item, "page", passage_context),
                     text=_required_string(item, "text", passage_context),
-                    chunk_type=_optional_string(item, "chunk_type", passage_context) or "narrative",
+                    chunk_type=_optional_string(item, "chunk_type", passage_context)
+                    or "narrative",
                 )
             )
 
@@ -133,9 +135,11 @@ def load_reports(path: Path) -> Tuple[AnnualReport, ...]:
                 id=report_id,
                 issuer=issuer,
                 ticker=_optional_string(record, "ticker", context) or default_ticker,
-                filing_type=_optional_string(record, "filing_type", context) or "Annual Report",
+                filing_type=_optional_string(record, "filing_type", context)
+                or "Annual Report",
                 accounting_standard=(
-                    _optional_string(record, "accounting_standard", context) or default_standard
+                    _optional_string(record, "accounting_standard", context)
+                    or default_standard
                 ),
                 title=_required_string(record, "title", context),
                 year=year,
@@ -148,4 +152,6 @@ def load_reports(path: Path) -> Tuple[AnnualReport, ...]:
             )
         )
 
-    return tuple(sorted(reports, key=lambda report: (report.issuer.casefold(), report.year)))
+    return tuple(
+        sorted(reports, key=lambda report: (report.issuer.casefold(), report.year))
+    )

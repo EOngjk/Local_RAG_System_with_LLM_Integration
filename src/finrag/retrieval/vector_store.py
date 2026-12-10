@@ -4,8 +4,9 @@ Turns data from chunked Annual Reports (data/processed/sec_filings.json) into a 
 Persistent ChromaDB vector store with metadata pre-filtering and batched indexing.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 import chromadb
 
@@ -15,26 +16,29 @@ from finrag.models import AnnualReport, Citation, PassageMatch
 
 COLLECTION_NAME = "financial_filings"
 
-def _embed_documents(embedding_model: Any, texts: List[str]) -> List[List[float]]:
+
+def _embed_documents(embedding_model: Any, texts: list[str]) -> list[list[float]]:
     """Support both LangChain embedding models and FastEmbed ONNX models."""
     if hasattr(embedding_model, "embed_documents"):
         return embedding_model.embed_documents(texts)
     # FastEmbed TextEmbedding returns an iterator of numpy arrays
     return [vec.tolist() for vec in embedding_model.embed(texts)]
 
-def _embed_query(embedding_model: Any, query: str) -> List[float]:
+
+def _embed_query(embedding_model: Any, query: str) -> list[float]:
     if hasattr(embedding_model, "embed_query"):
         return embedding_model.embed_query(query)
     return next(iter(embedding_model.embed([query]))).tolist()
 
+
 def _build_where_filter(
     *,
-    year: Optional[int] = None,
-    ticker: Optional[str] = None,
-    chunk_type: Optional[str] = None,
-) -> Optional[Dict[str, Any]]:
+    year: int | None = None,
+    ticker: str | None = None,
+    chunk_type: str | None = None,
+) -> dict[str, Any] | None:
     """Build a ChromaDB `where` clause (uses `$and` when 2+ filters are active)."""
-    clauses: List[Dict[str, Any]] = []
+    clauses: list[dict[str, Any]] = []
     if year is not None:
         clauses.append({"year": int(year)})
     if ticker:
@@ -54,8 +58,8 @@ class FilingVectorStore:
 
     def __init__(
         self,
-        persist_dir: Optional[Path] = None,
-        settings: Optional[Settings] = None,
+        persist_dir: Path | None = None,
+        settings: Settings | None = None,
         collection_name: str = COLLECTION_NAME,
     ) -> None:
         self.settings = settings or load_settings()
@@ -76,13 +80,13 @@ class FilingVectorStore:
         reports: Sequence[AnnualReport],
         *,
         batch_size: int = 50,
-    ) -> Dict[str, int]:
+    ) -> dict[str, int]:
         """Incrementally embed and upsert new passages into ChromaDB."""
         existing_ids = set(self.collection.get(include=[])["ids"])
 
-        new_ids: List[str] = []
-        new_docs: List[str] = []
-        new_metas: List[Dict[str, Any]] = []
+        new_ids: list[str] = []
+        new_docs: list[str] = []
+        new_metas: list[dict[str, Any]] = []
 
         for report in reports:
             for passage in report.passages:
@@ -90,7 +94,9 @@ class FilingVectorStore:
                     continue
                 new_ids.append(passage.id)
                 # Prepend section context so embeddings capture the heading + text
-                new_docs.append(f"[{report.ticker or report.issuer} {report.year} | {passage.section}]\n{passage.text}")
+                new_docs.append(
+                    f"[{report.ticker or report.issuer} {report.year} | {passage.section}]\n{passage.text}"
+                )
                 new_metas.append(
                     {
                         "source_id": report.id,
@@ -109,7 +115,11 @@ class FilingVectorStore:
                 )
 
         if not new_ids:
-            return {"added": 0, "skipped": len(existing_ids), "total": len(existing_ids)}
+            return {
+                "added": 0,
+                "skipped": len(existing_ids),
+                "total": len(existing_ids),
+            }
 
         embedding_model = get_embedding_model(self.settings)
         for start in range(0, len(new_ids), batch_size):
@@ -133,10 +143,10 @@ class FilingVectorStore:
         query: str,
         *,
         top_k: int = 5,
-        year: Optional[int] = None,
-        ticker: Optional[str] = None,
-        chunk_type: Optional[str] = None,
-    ) -> Tuple[PassageMatch, ...]:
+        year: int | None = None,
+        ticker: str | None = None,
+        chunk_type: str | None = None,
+    ) -> tuple[PassageMatch, ...]:
         """Run cosine similarity search with optional metadata pre-filtering."""
         if not query or not query.strip():
             raise ValueError("Search query must not be empty")
@@ -159,7 +169,7 @@ class FilingVectorStore:
         distances = result.get("distances", [[]])[0]
         documents = result.get("documents", [[]])[0]
 
-        matches: List[PassageMatch] = []
+        matches: list[PassageMatch] = []
         for passage_id, meta, dist, doc in zip(ids, metadatas, distances, documents):
             similarity = max(0.0, 1.0 - float(dist))
             citation = Citation(

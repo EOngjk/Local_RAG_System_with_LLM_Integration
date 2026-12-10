@@ -1,7 +1,7 @@
 """BM25 passage retrieval using `rank-bm25` with metadata pre-filtering."""
 
 import re
-from typing import List, Optional, Sequence, Tuple
+from collections.abc import Sequence
 
 from rank_bm25 import BM25Plus
 
@@ -11,7 +11,7 @@ from finrag.tools.calculator import build_citation
 _TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
 
 
-def _tokens(text: str) -> List[str]:
+def _tokens(text: str) -> list[str]:
     return _TOKEN_PATTERN.findall(text.casefold())
 
 
@@ -20,9 +20,9 @@ def search_passages(
     reports: Sequence[AnnualReport],
     top_k: int = 3,
     *,
-    year: Optional[int] = None,
-    issuer: Optional[str] = None,
-) -> Tuple[PassageMatch, ...]:
+    year: int | None = None,
+    issuer: str | None = None,
+) -> tuple[PassageMatch, ...]:
     """Rank narrative passages using BM25plus with optional metadata pre-filtering."""
     if not isinstance(query, str) or not query.strip():
         raise ValueError("Search query must not be empty")
@@ -67,5 +67,7 @@ def search_passages(
         if score > 0.0
     ]
 
-    ranked.sort(key=lambda result: (-result.score, result.citation.year, result.passage_id))
+    ranked.sort(
+        key=lambda result: (-result.score, result.citation.year, result.passage_id)
+    )
     return tuple(ranked[:top_k])

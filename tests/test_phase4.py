@@ -13,16 +13,22 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from finrag.agent.graph import run_agent  # noqa: E402
-from finrag.agent.state import (  # noqa: E402
+from finrag.agent.graph import run_agent
+from finrag.agent.state import (
     MetricRequest,
     QueryPlan,
     RetrievalGrade,
     RewrittenQuery,
 )
-from finrag.config import Settings  # noqa: E402
-from finrag.generation.synthesizer import GroundedResponse  # noqa: E402
-from finrag.models import AnnualReport, Citation, NarrativePassage, PassageMatch, ReportFact  # noqa: E402
+from finrag.config import Settings
+from finrag.generation.synthesizer import GroundedResponse
+from finrag.models import (
+    AnnualReport,
+    Citation,
+    NarrativePassage,
+    PassageMatch,
+    ReportFact,
+)
 
 
 class _FakeStructuredLLM:
@@ -50,12 +56,20 @@ def _bank_reports():
         source_label="Test",
         source_url=None,
         facts={
-            "revenue": ReportFact("revenue", "Revenue", Decimal("65000.00"), "USD million", 1, "XBRL"),
-            "net_profit": ReportFact("net_profit", "Profit", Decimal("20000.00"), "USD million", 1, "XBRL"),
-            "total_equity": ReportFact("total_equity", "Equity", Decimal("200000.00"), "USD million", 1, "XBRL"),
+            "revenue": ReportFact(
+                "revenue", "Revenue", Decimal("65000.00"), "USD million", 1, "XBRL"
+            ),
+            "net_profit": ReportFact(
+                "net_profit", "Profit", Decimal("20000.00"), "USD million", 1, "XBRL"
+            ),
+            "total_equity": ReportFact(
+                "total_equity", "Equity", Decimal("200000.00"), "USD million", 1, "XBRL"
+            ),
         },
         passages=(
-            NarrativePassage("hsbc-2025-p10-c0", "Risk", 10, "Expected credit losses rose modestly."),
+            NarrativePassage(
+                "hsbc-2025-p10-c0", "Risk", 10, "Expected credit losses rose modestly."
+            ),
         ),
     )
     jpm = AnnualReport(
@@ -71,9 +85,15 @@ def _bank_reports():
         source_label="Test",
         source_url=None,
         facts={
-            "revenue": ReportFact("revenue", "Revenue", Decimal("180000.00"), "USD million", 1, "XBRL"),
-            "net_profit": ReportFact("net_profit", "Profit", Decimal("54000.00"), "USD million", 1, "XBRL"),
-            "total_equity": ReportFact("total_equity", "Equity", Decimal("360000.00"), "USD million", 1, "XBRL"),
+            "revenue": ReportFact(
+                "revenue", "Revenue", Decimal("180000.00"), "USD million", 1, "XBRL"
+            ),
+            "net_profit": ReportFact(
+                "net_profit", "Profit", Decimal("54000.00"), "USD million", 1, "XBRL"
+            ),
+            "total_equity": ReportFact(
+                "total_equity", "Equity", Decimal("360000.00"), "USD million", 1, "XBRL"
+            ),
         },
         passages=(),
     )
@@ -85,12 +105,16 @@ def _passage(pid: str, text: str) -> PassageMatch:
         passage_id=pid,
         score=0.9,
         text=text,
-        citation=Citation("hsbc-20f-2025", "HSBC 2025", 2025, 10, "Risk", "Test", ticker="HSBC"),
+        citation=Citation(
+            "hsbc-20f-2025", "HSBC 2025", 2025, 10, "Risk", "Test", ticker="HSBC"
+        ),
     )
 
 
 class Phase4AgentTests(unittest.TestCase):
-    def test_peer_math_comparison_runs_calculator_and_attaches_ifrs_warning(self) -> None:
+    def test_peer_math_comparison_runs_calculator_and_attaches_ifrs_warning(
+        self,
+    ) -> None:
         reports = _bank_reports()
         retriever = mock.MagicMock()
 
@@ -137,8 +161,12 @@ class Phase4AgentTests(unittest.TestCase):
 
         grades = iter(
             [
-                RetrievalGrade(is_relevant=False, reason="Only Table of Contents retrieved."),
-                RetrievalGrade(is_relevant=True, reason="Substantive credit loss details found."),
+                RetrievalGrade(
+                    is_relevant=False, reason="Only Table of Contents retrieved."
+                ),
+                RetrievalGrade(
+                    is_relevant=True, reason="Substantive credit loss details found."
+                ),
             ]
         )
 
@@ -171,20 +199,28 @@ class Phase4AgentTests(unittest.TestCase):
         self.assertEqual(state["retry_count"], 1)
         self.assertEqual(retriever.search.call_count, 2)
         self.assertFalse(state["final_response"].abstained)
-        self.assertEqual(state["final_response"].cited_passage_ids, ["hsbc-2025-p10-c0"])
+        self.assertEqual(
+            state["final_response"].cited_passage_ids, ["hsbc-2025-p10-c0"]
+        )
 
-    def test_crag_caps_retries_and_abstains_safely_when_evidence_never_relevant(self) -> None:
+    def test_crag_caps_retries_and_abstains_safely_when_evidence_never_relevant(
+        self,
+    ) -> None:
         reports = _bank_reports()
         retriever = mock.MagicMock()
         retriever.search.return_value = (_passage("toc-1", "Cover page boilerplate"),)
 
         fake_llm = _FakeStructuredLLM(
             {
-                QueryPlan: lambda: QueryPlan(search_query="2028 guidance", search_ticker="HSBC"),
+                QueryPlan: lambda: QueryPlan(
+                    search_query="2028 guidance", search_ticker="HSBC"
+                ),
                 RetrievalGrade: lambda: RetrievalGrade(
                     is_relevant=False, reason="No 2028 guidance found."
                 ),
-                RewrittenQuery: lambda: RewrittenQuery(rewritten_query="2028 financial outlook"),
+                RewrittenQuery: lambda: RewrittenQuery(
+                    rewritten_query="2028 financial outlook"
+                ),
             }
         )
 
