@@ -16,7 +16,8 @@ from finrag.ingestion.sec_edgar import (
     save_reports_json
 )
 from finrag.retrieval.vector_store import FilingVectorStore
-
+from finrag.agent.graph import run_agent
+from finrag.retrieval.hybrid import HybridRetriever
 
 def _print_json(value: object) -> None:
     print(json.dumps(value, ensure_ascii=False, indent=2, default=str))
@@ -58,6 +59,12 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser(
         "index", help="Embed and index processed filings into ChromaDB (data/index/chroma/)"
     )
+
+    agent_cmd = commands.add_parser(
+        "agent", help="Run the LangGraph Agentic RAG workflow over indexed filings"
+    )
+    agent_cmd.add_argument("question", help="Analyst question to answer")
+
     return parser
 
 
@@ -107,6 +114,31 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             reports = load_reports(filings_path)
             vs = FilingVectorStore(settings=settings)
             _print_json(vs.index_reports(reports))
+        elif args.command == "agent":
+            filings_path = settings.processed_dir / "sec_filings.json"
+            if not filings_path.is_file():
+                raise ValueError(
+                    f"No processed filings found at {filings_path}. Run `finrag ingest` and `finrag index` first."
+                )
+            reports = load_reports(filings_path)
+            vs = FilingVectorStore(settings=settings)
+            if vs.count() == 0:
+                raise ValueError("ChromaDB index is empty. Run `finrag index` first.")
+            retriever = HybridRetriever(reports, vs)
+            state = run_agent(args.question, reports, retriever, settings=settings)
+            resp = state["final_response"]
+            _print_json(
+                {
+                    "question": args.question,
+                    "answer": resp.answer,
+                    "abstained": resp.abstained,
+                    "confidence": resp.confidence,
+                    "cited_passage_ids": resp.cited_passage_ids,
+                    "invalid_citations": resp.invalid_citations,
+                    "metrics": [asdict(m) for m in state.get("metrics", [])],
+                    "trace": state.get("trace", []),
+                }
+            )
         else:
             with (settings.demo_dir / "source_catalog.json").open("r", encoding="utf-8") as file:
                 _print_json(json.load(file))
