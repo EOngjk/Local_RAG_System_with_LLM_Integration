@@ -158,6 +158,15 @@ Evaluated on 13 exact, paraphrased, and multi-year queries in [retrieval_cases.j
 
 ---
 
+## Known Limitations & Future Improvements
+
+- **SEC HTML passage cap:** To keep local indexing fast on a laptop, `sec_edgar.py` caps ingestion at `max_pages_per_filing=60` / `max_passages_per_filing=200`. On 400+ page Form 20-F filings (e.g., HSBC), front-matter and Table of Contents sections can occupy early chunks—when that happens, the CRAG grader intentionally rejects boilerplate and abstains rather than hallucinating. *Next step:* extract targeted MD&A / Risk Factors sections (e.g., Item 5 / Item 7) directly.
+- **Structured math on uploaded PDFs:** Local PDFs uploaded via Streamlit (`PyMuPDF4LLM`) are indexed for hybrid narrative/table retrieval, while deterministic `Decimal` calculations currently require audited SEC XBRL facts or validated JSON. *Next step:* add a human-in-the-loop table-to-fact extractor for local HKEX PDFs.
+- **Benchmark scale:** The reproducible 13-case benchmark (`data/eval/retrieval_cases.json`) validates retrieval mechanics on synthetic exact, paraphrased, and multi-year queries rather than a large human-annotated filing corpus. *Next step:* expand with a 30–50 question real-filing faithfulness & citation-precision suite (e.g., FinanceBench-style evals).
+- **Local vector storage:** Embedded ChromaDB (`data/index/chroma/`) is lightweight and ideal for single-machine demos (1k–100k chunks); multi-user production scale would swap `FilingVectorStore` to Qdrant, `pgvector`, or Milvus without changing the rest of the pipeline.
+
+---
+
 ## Data Governance & Disclaimer
 
 - **Public filings & redistribution:** `finrag ingest` fetches public-domain SEC EDGAR filings locally into `data/processed/` (excluded via `.gitignore`). For local PDFs uploaded from regional exchanges (e.g., [HKEXnews](https://www1.hkexnews.hk/search/titlesearch.xhtml?lang=en)), verify issuer and exchange reuse terms and never commit confidential or unlicensed documents.
