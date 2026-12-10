@@ -29,6 +29,3 @@ local_chroma_db/
 .ipynb_checkpoints/
 .DS_Store
 Thumbs.db
-
-# Images
-*.png

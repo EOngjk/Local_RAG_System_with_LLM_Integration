@@ -22,12 +22,12 @@ Built around two core production AI engineering principles:
 ### 1. Cross-Standard Peer Comparison & CRAG Guardrails (Indexed SEC EDGAR Corpus)
 Comparing **HSBC (Form 20-F, IFRS)** vs. **JPMorgan Chase (Form 10-K, US-GAAP)** 2025 ROE—showing exact Python `Decimal` calculation cards (`11.67%` vs. `15.74%`), an automatic **IFRS vs. US-GAAP** cross-standard warning banner, and CRAG safely abstaining on missing narrative context after 2 bounded retries:
 
-![Agentic RAG — Indexed SEC EDGAR Corpus Demo](Agentic%20RAG%20-%20indexed%20Corpus.png)
+![Agentic RAG — Indexed SEC EDGAR Corpus Demo](demo/Agentic%20RAG%20-%20indexed%20Corpus.png)
 
 ### 2. Live Custom PDF Upload & Grounded Table Retrieval (`PyMuPDF4LLM`)
 Uploading a custom financial PDF (`KO`) directly in Streamlit, converting 29 pages to structure-aware Markdown, indexing into ChromaDB, and retrieving an intact GAAP operating-segment revenue table with **HIGH** confidence and inline citation `[ko-2026-p23-c0]`:
 
-![Agentic RAG — Live PDF Upload Demo](Agentic%20RAG%20-%20pdf%20upload%20demo.png)
+![Agentic RAG — Live PDF Upload Demo](demo/Agentic%20RAG%20-%20pdf%20upload%20demo.png)
 
 ---
 
